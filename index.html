@@ -79,6 +79,10 @@ h2.big{font-size:clamp(24px,3vw,32px);font-weight:800;letter-spacing:-.02em;line
 .chk input{width:20px;height:20px}
 .prev{display:grid;place-items:center;background:light-dark(#e3e2e6,#0c0c0f);border-radius:12px;padding:20px;min-height:320px}
 .prev canvas{display:block;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.fit{background:var(--bg);border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:12px;padding:14px;display:grid;gap:12px}
+.fitn{display:flex;gap:12px;align-items:center}
+.fitn b{font-size:44px;font-weight:800;line-height:1;color:var(--brand);font-variant-numeric:tabular-nums}
+.fitn span{font-size:14px;color:var(--soft);line-height:1.4}
 .stat{font-size:15px;margin:10px 0 0;color:var(--soft)}.stat b{color:var(--ink)}
 footer{font-size:14px;color:var(--soft)}
 footer p{margin:0 0 6px;max-width:70ch}
@@ -138,6 +142,10 @@ footer p{margin:0 0 6px;max-width:70ch}
 <section class="band sheet"><div class="wrap">
   <div class="form">
     <div><h2 class="big">Print sheet</h2><p style="margin:0;color:var(--soft)">Copies laid out at true size, ready for a photo lab or home printer. Print at 100% scale.</p></div>
+    <div class="fit">
+      <div class="fitn"><b id="fitN">0</b><span id="fitT"></span></div>
+      <div class="row"><button class="main" id="dlMax">Download max 4 × 6 sheet</button><button id="maxBtn">Preview it</button></div>
+    </div>
     <label>Paper<select id="paper"></select></label>
     <div class="two">
       <label>Copies<select id="copies"></select></label>
@@ -147,6 +155,7 @@ footer p{margin:0 0 6px;max-width:70ch}
       <label>Gap mm<input type="number" id="gap" value="2" min="0" max="10" step="0.5"></label>
       <label>Margin mm<input type="number" id="margin" value="4" min="0" max="20" step="0.5"></label>
     </div>
+    <label class="chk"><input type="checkbox" id="rotfit" checked>Turn photos sideways to fit more</label>
     <label class="chk"><input type="checkbox" id="cut" checked>Cutting guides</label>
     <label class="chk"><input type="checkbox" id="cap" checked>Size label in margin</label>
     <button class="main" id="dlSheet">Download print sheet (JPG)</button>
@@ -164,9 +173,9 @@ footer p{margin:0 0 6px;max-width:70ch}
 {
 const $=s=>document.querySelector(s);
 const C=[
- {id:'us',n:'United States (2 × 2 in)',w:51,h:51,min:25,max:35,bg:'White or off-white, no shadows'},
+ {id:'us',n:'United States (2 × 2 in)',w:50.8,h:50.8,min:25,max:35,bg:'White or off-white, no shadows'},
  {id:'in',n:'India (35 × 45 mm)',w:35,h:45,min:32,max:36,bg:'Plain white'},
- {id:'in2',n:'India, applying abroad / visa (2 × 2 in)',w:51,h:51,min:25,max:35,bg:'Plain white'},
+ {id:'in2',n:'India, applying abroad / visa (2 × 2 in)',w:50.8,h:50.8,min:25,max:35,bg:'Plain white'},
  {id:'uk',n:'United Kingdom',w:35,h:45,min:29,max:34,bg:'Plain light grey or cream'},
  {id:'eu',n:'Schengen / EU (Germany, France, Italy…)',w:35,h:45,min:32,max:36,bg:'Plain light grey or white'},
  {id:'ie',n:'Ireland',w:35,h:45,min:32,max:36,bg:'Plain white or light grey'},
@@ -349,27 +358,46 @@ function renderPhoto(dpi){
   if(img){g.filter=filt();g.translate(c.width/2,c.height/2);g.rotate(st.rot);g.scale(p*st.s,p*st.s);g.drawImage(img,-st.cx,-st.cy);}
   return c;
 }
+// Packs photos: upright grid plus a strip of sideways photos (right or bottom), both sheet orientations.
+function pack(pp,gap,m,rot){
+  const w=spec.w,h=spec.h,E=1e-6;
+  const n=(a,s)=>a+E<s?0:Math.floor((a+gap+E)/(s+gap));
+  const span=(k,s)=>k?k*s+(k-1)*gap:0;
+  let best=null;
+  for(const [PW,PH] of [[pp.w,pp.h],[pp.h,pp.w]]){
+    const aw=PW-2*m,ah=PH-2*m;if(aw<=0||ah<=0)continue;
+    const C=n(aw,w),R=n(ah,h),cands=[];
+    const grid=(cols,rows,x0,y0,r,list)=>{const sw=r?h:w,sh=r?w:h;for(let j=0;j<rows;j++)for(let i=0;i<cols;i++)list.push({x:x0+i*(sw+gap),y:y0+j*(sh+gap),r});};
+    for(let c=rot?0:C;c<=C;c++){const L=[];grid(c,R,0,0,0,L);if(rot){const x0=c?span(c,w)+gap:0;grid(n(aw-x0,h),n(ah,w),x0,0,1,L);}cands.push(L);}
+    if(rot)for(let r=0;r<=R;r++){const L=[];grid(C,r,0,0,0,L);const y0=r?span(r,h)+gap:0;grid(n(aw,h),n(ah-y0,w),0,y0,1,L);cands.push(L);}
+    for(const L of cands){const rc=L.filter(p=>p.r).length;
+      if(!best||L.length>best.list.length||(L.length===best.list.length&&rc<best.rc))best={PW,PH,list:L,rc};}
+  }
+  if(!best||!best.list.length)return {pw:pp.w,ph:pp.h,items:[],max:0,rc:0,gap,pp};
+  let bw=0,bh=0;best.list.forEach(p=>{bw=Math.max(bw,p.x+(p.r?h:w));bh=Math.max(bh,p.y+(p.r?w:h));});
+  const ox=(best.PW-bw)/2,oy=(best.PH-bh)/2;
+  return {pw:best.PW,ph:best.PH,items:best.list.map(p=>({x:p.x+ox,y:p.y+oy,r:p.r})),max:best.list.length,rc:best.rc,gap,pp};
+}
+const maxPack=()=>pack(P[0],0,0,true);
 function layout(){
-  const pp=P[+$('#paper').value],gap=Math.max(0,+$('#gap').value||0),m=Math.max(0,+$('#margin').value||0);
-  const fitIn=(pw,ph)=>{const cols=Math.max(0,Math.floor((pw-2*m+gap)/(spec.w+gap))),rows=Math.max(0,Math.floor((ph-2*m+gap)/(spec.h+gap)));return {pw,ph,cols,rows,max:cols*rows};};
-  const a=fitIn(pp.w,pp.h),b=fitIn(pp.h,pp.w),L=b.max>a.max?b:a;
-  const cv=$('#copies').value,want=(!cv||cv==='max')?L.max:Math.min(L.max,+cv);
-  return {...L,n:want,gap,pp};
+  const L=pack(P[+$('#paper').value],Math.max(0,+$('#gap').value||0),Math.max(0,+$('#margin').value||0),$('#rotfit').checked);
+  const cv=$('#copies').value;L.n=(!cv||cv==='max')?L.max:Math.min(L.max,+cv);return L;
 }
 function copiesOpts(){
   const keep=$('#copies').value,L=layout(),opts=['<option value="max">Fill sheet ('+L.max+')</option>'];
   for(let i=1;i<L.max;i++)opts.push(`<option value="${i}">${i}</option>`);
   $('#copies').innerHTML=opts.join('');$('#copies').value=(keep&&keep!=='max'&&+keep<L.max)?keep:'max';
 }
-function renderSheet(dpi){
-  const L=layout(),p=dpi/25.4,c=document.createElement('canvas');c.width=Math.round(L.pw*p);c.height=Math.round(L.ph*p);
+function renderSheet(dpi,L=layout()){
+  const p=dpi/25.4,c=document.createElement('canvas');c.width=Math.round(L.pw*p);c.height=Math.round(L.ph*p);
   const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);
   if(!L.n)return {c,L};
-  const ph=renderPhoto(dpi),cols=Math.min(L.cols,L.n),rows=Math.ceil(L.n/L.cols);
-  const gw=cols*spec.w+(cols-1)*L.gap,gh=rows*spec.h+(rows-1)*L.gap,x0=(L.pw-gw)/2,y0=(L.ph-gh)/2;
-  for(let i=0;i<L.n;i++){const r=Math.floor(i/L.cols),q=i%L.cols,x=(x0+q*(spec.w+L.gap))*p,y=(y0+r*(spec.h+L.gap))*p;g.drawImage(ph,Math.round(x),Math.round(y),ph.width,ph.height);
-    if($('#cut').checked){g.strokeStyle='#b8b8b8';g.lineWidth=Math.max(1,p*0.1);g.strokeRect(Math.round(x)-0.5,Math.round(y)-0.5,ph.width+1,ph.height+1);}}
-  if($('#cap').checked&&y0>3){g.fillStyle='#8a8a8a';g.font=`${Math.round(2.4*p)}px Archivo,system-ui,sans-serif`;g.textBaseline='middle';
+  const ph=renderPhoto(dpi),items=L.items.slice(0,L.n);let side=null;
+  if(items.some(t=>t.r)){side=document.createElement('canvas');side.width=ph.height;side.height=ph.width;const s=side.getContext('2d');s.translate(side.width,0);s.rotate(Math.PI/2);s.drawImage(ph,0,0);}
+  items.forEach(t=>{const im=t.r?side:ph,x=Math.round(t.x*p),y=Math.round(t.y*p);g.drawImage(im,x,y);
+    if($('#cut').checked){g.strokeStyle='#b8b8b8';g.lineWidth=Math.max(1,p*0.08);g.strokeRect(x-0.5,y-0.5,im.width+1,im.height+1);}});
+  const y0=Math.min(...items.map(t=>t.y)),x0=Math.min(...items.map(t=>t.x));
+  if($('#cap').checked&&y0>3.5){g.fillStyle='#8a8a8a';g.font=`${Math.round(2.4*p)}px Archivo,system-ui,sans-serif`;g.textBaseline='middle';
     g.fillText(`${spec.n.replace('…','')} · ${f1(spec.w)} × ${f1(spec.h)} mm · print at 100% scale`,x0*p,(y0/2)*p);}
   return {c,L};
 }
@@ -380,10 +408,17 @@ function preview(){
   const {c}=renderSheet(dpi),out=$('#sheetc');out.width=c.width;out.height=c.height;out.getContext('2d').drawImage(c,0,0);
   out.style.width=Math.round(L.pw*sc)+'px';out.style.height=Math.round(L.ph*sc)+'px';
   const d=+$('#dpi').value,inch=v=>(v/25.4).toFixed(1).replace('.0','');
-  $('#stat').innerHTML=L.n?`<b>${L.n} photo${L.n>1?'s':''}</b> on ${L.pp.n.split(' (')[0]} (${Math.round(L.pw)} × ${Math.round(L.ph)} mm, ${L.pw>L.ph?'landscape':'portrait'}) · <b>${Math.round(L.pw/25.4*d)} × ${Math.round(L.ph/25.4*d)} px</b> at ${d} DPI`:'This photo size does not fit on the chosen paper with these margins.';
+  const M=maxPack();$('#fitN').textContent=M.max;$('#fitT').textContent=M.max?`${spec.n.split(' (')[0].replace('…','')} photos fit on one 4 × 6 in sheet${M.rc?`, ${M.rc} of them turned sideways`:''}, edge to edge.`:'This photo size is too large for a 4 × 6 in sheet.';
+  const sideN=L.items.slice(0,L.n).filter(t=>t.r).length;
+  $('#stat').innerHTML=L.n?`<b>${L.n} photo${L.n>1?'s':''}</b>${sideN?` (${sideN} sideways)`:''} on ${L.pp.n.split(' (')[0]} (${Math.round(L.pw)} × ${Math.round(L.ph)} mm, ${L.pw>L.ph?'landscape':'portrait'}) · <b>${Math.round(L.pw/25.4*d)} × ${Math.round(L.ph/25.4*d)} px</b> at ${d} DPI`:'This photo size does not fit on the chosen paper with these margins.';
 }
 ['#paper','#gap','#margin'].forEach(id=>$(id).addEventListener('input',()=>{copiesOpts();sheetSoon();}));
 ['#copies','#dpi','#cut','#cap'].forEach(id=>$(id).addEventListener('input',sheetSoon));
+$('#rotfit').addEventListener('input',()=>{copiesOpts();sheetSoon();});
+$('#maxBtn').onclick=()=>{$('#paper').value='0';$('#gap').value='0';$('#margin').value='0';$('#rotfit').checked=true;copiesOpts();$('#copies').value='max';preview();
+  say('Edge-to-edge layout. If your printer cannot print borderless, set Margin to 3 mm.','#msg2');};
+$('#dlMax').onclick=()=>{const d=+$('#dpi').value,L=maxPack();L.n=L.max;if(!L.n){say('This photo size does not fit on 4 × 6 in.','#msg2');return;}
+  save(renderSheet(d,L).c,`passport-sheet-${tag()}-4x6-max${L.n}.jpg`,d,'#msg2');};
 
 // saving
 function jpegDpi(buf,dpi){const u=new Uint8Array(buf);if(u[0]===0xFF&&u[1]===0xD8&&String.fromCharCode(u[6],u[7],u[8],u[9])==='JFIF'){u[13]=1;u[14]=dpi>>8;u[15]=dpi&255;u[16]=dpi>>8;u[17]=dpi&255;}return u;}
