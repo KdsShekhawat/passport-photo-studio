@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://kdsshekhawat.github.io/passport-photo-studio/sitemap.xml

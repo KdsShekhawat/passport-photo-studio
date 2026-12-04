@@ -3,12 +3,37 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="Make passport photos in your browser. Your photo never leaves your device.">
-<title>Passport Photo Studio</title>
-<meta name="claude:viewport-fit-sides" content="cover">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;800&display=swap" rel="stylesheet">
+<title>Passport Photo Studio – Free Passport Photo Maker, Private &amp; In-Browser</title>
+<meta name="description" content="Make passport and visa photos online for free. Crop to the right size for the US, UK, India, Canada, EU, China and more, then print up to 9 photos on one 4×6 sheet. Your photo never leaves your device.">
+<meta name="keywords" content="passport photo, passport photo maker, visa photo, 2x2 photo, 35x45 photo, 4x6 photo sheet, print passport photos at home">
+<meta name="theme-color" content="#7d1631">
+<meta name="color-scheme" content="light dark">
+<link rel="canonical" href="https://kdsshekhawat.github.io/passport-photo-studio/">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="fonts/archivo-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Passport Photo Studio">
+<meta property="og:title" content="Passport Photo Studio – free, private passport photo maker">
+<meta property="og:description" content="Crop passport and visa photos to official sizes for 14 countries and print up to 9 on a 4×6 sheet. Runs in your browser; your photo is never uploaded.">
+<meta property="og:url" content="https://kdsshekhawat.github.io/passport-photo-studio/">
+<meta property="og:image" content="https://kdsshekhawat.github.io/passport-photo-studio/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Passport Photo Studio with a 4×6 sheet of eight passport photos">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Passport Photo Studio – free, private passport photo maker">
+<meta name="twitter:description" content="Crop passport photos to official sizes and print up to 9 on a 4×6 sheet. Your photo never leaves your device.">
+<meta name="twitter:image" content="https://kdsshekhawat.github.io/passport-photo-studio/og-image.png">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication","name":"Passport Photo Studio","url":"https://kdsshekhawat.github.io/passport-photo-studio/","description":"Free in-browser passport and visa photo maker with country size presets and printable 4×6 sheets. Photos are processed on the device and never uploaded.","applicationCategory":"PhotographyApplication","operatingSystem":"Any (web browser)","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"image":"https://kdsshekhawat.github.io/passport-photo-studio/og-image.png"}
+</script>
 <style>
+/* Archivo font served from this site (no Google Fonts request). SIL Open Font License, see fonts/OFL.txt */
+@font-face{font-family:Archivo;font-style:normal;font-display:swap;font-weight:100 900;src:url(fonts/archivo-latin-wght-normal.woff2) format('woff2-variations'),url(fonts/archivo-latin-wght-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:Archivo;font-style:normal;font-display:swap;font-weight:100 900;src:url(fonts/archivo-latin-ext-wght-normal.woff2) format('woff2-variations'),url(fonts/archivo-latin-ext-wght-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 /* VOICE everyday tool, precise and calm
    IDEA a photo booth: dark booth with a lit frame and printed spec guides, then the lab's print sheet
    PICTURE the live editor: photo under the passport frame with crown line, chin zone and head oval
@@ -90,6 +115,7 @@ footer p{margin:0 0 6px;max-width:70ch}
 </style>
 </head>
 <body>
+<noscript><p style="padding:16px;background:#fff3cd;color:#111;margin:0">Passport Photo Studio needs JavaScript turned on. Everything runs in your browser and nothing is uploaded.</p></noscript>
 
 <header class="band top"><div class="wrap">
   <div><h1>Passport Photo Studio</h1></div>
@@ -436,6 +462,7 @@ $('#dlSheet').onclick=()=>{const d=+$('#dpi').value,{c,L}=renderSheet(d);if(!L.n
 const ro=new ResizeObserver(()=>{draw();sheetSoon();});ro.observe(stage);ro.observe($('#prev'));
 if(window.claude&&window.claude.use){window.claude.use('downloads').then(x=>{dl=x;}).catch(()=>{});}
 showSpec();copiesOpts();setBg('#ffffff');
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{draw();sheetSoon();});
 const smp=makeSample();setImage(smp,smp.width,smp.height,'Showing a drawn sample portrait. Upload your own to begin.',true);
 }
 </script>
