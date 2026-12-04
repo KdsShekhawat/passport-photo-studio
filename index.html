@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Make passport photos in your browser. Your photo never leaves your device.">
+<title>Passport Photo Studio</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday tool, precise and calm
+   IDEA a photo booth: dark booth with a lit frame and printed spec guides, then the lab's print sheet
+   PICTURE the live editor: photo under the passport frame with crown line, chin zone and head oval
+   COLOUR white ground, near-black ink, passport burgundy band, booth charcoal, green for in-spec
+   TYPE Archivo 800 display + Archivo text
+   LAYOUT laptop: editor left (wide), controls right, print sheet band below; phone: title, editor, controls, sheet */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121216);--ink:light-dark(#17161a,#ececf0);--soft:light-dark(#5d5b63,#a9a7b0);--surf:light-dark(#f4f3f5,#1c1c22);--line:light-dark(#dcdae0,#34333b);--brand:light-dark(#7d1631,#8e2240);--ok:light-dark(#0b7a55,#3fcf98);--warn:light-dark(#b4501a,#ff9a5c);--booth:#24252a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--brand);color:#fff;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 28px);padding-bottom:24px}
+.top .wrap{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px 32px}
+h1{font-weight:800;font-size:clamp(30px,4.4vw,46px);line-height:1.05;letter-spacing:-.02em;margin:0}
+.top p{margin:0;max-width:34em;color:#f3dfe4}
+.lock{display:inline-flex;gap:8px;align-items:center;font-weight:600;color:#fff}
+.app .wrap{display:grid;gap:24px}
+@media(min-width:900px){.app .wrap{grid-template-columns:minmax(0,1fr) 340px}}
+.stagecol{display:flex;flex-direction:column;gap:10px}
+.fig{position:relative;background:var(--booth);border-radius:14px;overflow:hidden;height:clamp(380px,64svh,660px);touch-action:none}
+.fig>canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;outline:none}
+.fig>canvas:focus-visible{box-shadow:inset 0 0 0 3px #5fd4ff}
+.fig.drop{box-shadow:inset 0 0 0 4px #5fd4ff}
+.hint{position:absolute;left:12px;right:12px;top:12px;background:rgba(15,15,18,.86);color:#fff;border-radius:10px;padding:10px 14px;font-size:15px;pointer-events:none}
+.tools{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.tools label{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--soft)}
+.tools input[type=range]{width:140px}
+.read{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:14px;color:var(--soft)}
+.read b{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:600}
+.read .ok{color:var(--ok)}.read .bad{color:var(--warn)}
+.panel{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--surf);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card h2{font-size:17px;font-weight:600;margin:0 0 10px;display:flex;gap:10px;align-items:center}
+.num{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--brand);color:#fff;font-size:13px;font-weight:600}
+select,input[type=number]{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%}
+button,.btn{font:inherit;font-size:15px;font-weight:600;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:10px 14px;min-height:44px;cursor:pointer}
+button:hover,.btn:hover{border-color:var(--ink)}
+button:active{transform:translateY(1px)}
+button.main{background:var(--brand);border-color:var(--brand);color:#fff}
+button.main:hover{filter:brightness(1.12)}
+button.on{background:#5fd4ff;border-color:#5fd4ff;color:#0b1a22}
+.drop-zone{display:block;border:2px dashed var(--line);border-radius:10px;padding:16px;text-align:center;cursor:pointer;color:var(--soft);font-size:15px}
+.drop-zone:hover{border-color:var(--brand);color:var(--ink)}
+.drop-zone input{position:absolute;opacity:0;width:1px;height:1px}
+.fname{font-size:14px;color:var(--soft);margin-top:8px;overflow-wrap:anywhere}
+.spec{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:14px;margin-top:12px}
+.spec dt{color:var(--soft)}.spec dd{margin:0;font-weight:500}
+.custom{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px;font-size:13px;color:var(--soft)}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row>*{flex:1 1 auto}
+.sw{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sw button{width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;border:2px solid var(--line)}
+.sw button.sel{outline:3px solid var(--brand);outline-offset:2px}
+.sw input[type=color]{width:40px;height:36px;border:0;background:none;padding:0}
+.adj label{display:grid;grid-template-columns:90px 1fr 40px;gap:8px;align-items:center;font-size:14px;color:var(--soft)}
+.adj output{font-variant-numeric:tabular-nums;text-align:right;color:var(--ink)}
+.msg{font-size:14px;min-height:1.4em;color:var(--soft)}
+.sheet{background:var(--surf);border-top:1px solid var(--line)}
+.sheet .wrap{display:grid;gap:24px}
+@media(min-width:900px){.sheet .wrap{grid-template-columns:340px minmax(0,1fr)}}
+h2.big{font-size:clamp(24px,3vw,32px);font-weight:800;letter-spacing:-.02em;line-height:1.1;margin:0 0 6px}
+.form{display:grid;gap:12px;align-content:start}
+.form label{display:grid;gap:4px;font-size:14px;color:var(--soft)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.chk{display:flex!important;grid-template-columns:none;gap:8px!important;align-items:center;color:var(--ink)!important;font-size:15px!important}
+.chk input{width:20px;height:20px}
+.prev{display:grid;place-items:center;background:light-dark(#e3e2e6,#0c0c0f);border-radius:12px;padding:20px;min-height:320px}
+.prev canvas{display:block;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.stat{font-size:15px;margin:10px 0 0;color:var(--soft)}.stat b{color:var(--ink)}
+footer{font-size:14px;color:var(--soft)}
+footer p{margin:0 0 6px;max-width:70ch}
+@media(max-width:600px){.tools input[type=range]{width:110px}}
+</style>
+</head>
+<body>
+
+<header class="band top"><div class="wrap">
+  <div><h1>Passport Photo Studio</h1></div>
+  <p><span class="lock"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5 7V5a3 3 0 0 1 6 0v2"/></svg>Private by design.</span> Every step runs in your browser. Your photo is never uploaded anywhere.</p>
+</div></header>
+
+<main class="band app"><div class="wrap">
+  <section class="stagecol">
+    <div class="fig" id="stage"><canvas id="ed" tabindex="0" aria-label="Photo editor. Drag to move, scroll to zoom, arrow keys to nudge."></canvas><div class="hint" id="hint" hidden></div></div>
+    <div class="tools">
+      <button id="markBtn">Mark head &amp; chin</button>
+      <button id="alignBtn">Snap to guides</button>
+      <label>Zoom <input type="range" id="zoom" min="-150" max="250" value="0"></label>
+      <label>Tilt <input type="range" id="rot" min="-20" max="20" step="0.1" value="0"><span id="rotv">0°</span></label>
+      <button id="resetBtn">Reset</button>
+    </div>
+    <div class="read" id="read"></div>
+  </section>
+
+  <aside class="panel">
+    <div class="card">
+      <h2><span class="num">1</span>Photo</h2>
+      <label class="drop-zone" id="dz">Choose a photo or drop it here<br><small>JPG, PNG, WebP, GIF, BMP, AVIF (HEIC in Safari)</small><input type="file" id="file" accept="image/*,.heic,.heif"></label>
+      <div class="fname" id="fname">Showing a drawn sample portrait. Upload your own to begin.</div>
+    </div>
+    <div class="card">
+      <h2><span class="num">2</span>Country &amp; size</h2>
+      <select id="country" aria-label="Country"></select>
+      <div class="custom" id="customBox" hidden>
+        <label>Width mm<input type="number" id="cw" value="35" min="20" max="100" step="0.5"></label>
+        <label>Height mm<input type="number" id="ch" value="45" min="20" max="100" step="0.5"></label>
+        <label>Head min mm<input type="number" id="cmin" value="32" step="0.5"></label>
+        <label>Head max mm<input type="number" id="cmax" value="36" step="0.5"></label>
+      </div>
+      <dl class="spec" id="spec"></dl>
+    </div>
+    <div class="card adj">
+      <h2><span class="num">3</span>Finish</h2>
+      <div class="sw" id="sw" aria-label="Background fill"></div>
+      <p class="fname" style="margin:6px 0 12px">Fill for any area the photo doesn't cover.</p>
+      <label>Brightness<input type="range" id="fb" min="60" max="140" value="100"><output id="fbv">100</output></label>
+      <label>Contrast<input type="range" id="fc" min="60" max="140" value="100"><output id="fcv">100</output></label>
+      <label>Colour<input type="range" id="fs" min="0" max="150" value="100"><output id="fsv">100</output></label>
+      <div class="row" style="margin-top:12px"><button class="main" id="dlOne">Download single photo</button></div>
+      <div class="msg" id="msg"></div>
+    </div>
+  </aside>
+</div></main>
+
+<section class="band sheet"><div class="wrap">
+  <div class="form">
+    <div><h2 class="big">Print sheet</h2><p style="margin:0;color:var(--soft)">Copies laid out at true size, ready for a photo lab or home printer. Print at 100% scale.</p></div>
+    <label>Paper<select id="paper"></select></label>
+    <div class="two">
+      <label>Copies<select id="copies"></select></label>
+      <label>Resolution<select id="dpi"><option value="300" selected>300 DPI</option><option value="600">600 DPI</option></select></label>
+    </div>
+    <div class="two">
+      <label>Gap mm<input type="number" id="gap" value="2" min="0" max="10" step="0.5"></label>
+      <label>Margin mm<input type="number" id="margin" value="4" min="0" max="20" step="0.5"></label>
+    </div>
+    <label class="chk"><input type="checkbox" id="cut" checked>Cutting guides</label>
+    <label class="chk"><input type="checkbox" id="cap" checked>Size label in margin</label>
+    <button class="main" id="dlSheet">Download print sheet (JPG)</button>
+    <div class="msg" id="msg2"></div>
+  </div>
+  <div><div class="prev" id="prev"><canvas id="sheetc"></canvas></div><p class="stat" id="stat"></p></div>
+</div></section>
+
+<footer class="band"><div class="wrap">
+  <p>Size rules are a starting guide. Requirements change, so confirm with your government's official photo rules before you print. Plain background, even light, neutral expression, no glasses glare.</p>
+  <p>Files are saved as JPG with the DPI written into the file, so printing at "actual size" gives the correct millimetres.</p>
+</div></footer>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const C=[
+ {id:'us',n:'United States (2 × 2 in)',w:51,h:51,min:25,max:35,bg:'White or off-white, no shadows'},
+ {id:'in',n:'India (35 × 45 mm)',w:35,h:45,min:32,max:36,bg:'Plain white'},
+ {id:'in2',n:'India, applying abroad / visa (2 × 2 in)',w:51,h:51,min:25,max:35,bg:'Plain white'},
+ {id:'uk',n:'United Kingdom',w:35,h:45,min:29,max:34,bg:'Plain light grey or cream'},
+ {id:'eu',n:'Schengen / EU (Germany, France, Italy…)',w:35,h:45,min:32,max:36,bg:'Plain light grey or white'},
+ {id:'ie',n:'Ireland',w:35,h:45,min:32,max:36,bg:'Plain white or light grey'},
+ {id:'ca',n:'Canada',w:50,h:70,min:31,max:36,bg:'Plain white or light colour'},
+ {id:'au',n:'Australia',w:35,h:45,min:32,max:36,bg:'Plain white or light grey'},
+ {id:'nz',n:'New Zealand',w:35,h:45,min:32,max:36,bg:'Plain light grey'},
+ {id:'cn',n:'China',w:33,h:48,min:28,max:33,top:4,bg:'White'},
+ {id:'hk',n:'Hong Kong',w:40,h:50,min:32,max:36,bg:'White'},
+ {id:'jp',n:'Japan',w:35,h:45,min:32,max:36,bg:'Plain, no pattern'},
+ {id:'kr',n:'South Korea',w:35,h:45,min:32,max:36,bg:'White'},
+ {id:'sg',n:'Singapore',w:35,h:45,min:25,max:35,bg:'White'},
+ {id:'custom',n:'Custom size…',w:35,h:45,min:32,max:36,bg:'As required'}];
+const P=[{id:'4x6',n:'4 × 6 in (10 × 15 cm photo print)',w:101.6,h:152.4},{id:'5x7',n:'5 × 7 in',w:127,h:177.8},{id:'a6',n:'A6',w:105,h:148},{id:'a5',n:'A5',w:148,h:210},{id:'a4',n:'A4',w:210,h:297},{id:'letter',n:'US Letter',w:215.9,h:279.4}];
+const BG=['#ffffff','#f4f2ec','#e4e6e9','#dce8f4'];
+const ed=$('#ed'),cx2=ed.getContext('2d'),stage=$('#stage'),hint=$('#hint');
+let img=null,iw=1,ih=1,spec=C[0],s0=1,mode=null,drag=null,dl=null;
+const st={cx:0,cy:0,s:1,rot:0,b:100,c:100,sa:100,bg:'#ffffff'};
+let pts={crown:null,chin:null};
+const ptrs=new Map();
+const tgt=()=>(spec.min+spec.max)/2;
+const topMm=()=>spec.top??(spec.h-tgt())*0.4;
+const filt=()=>`brightness(${st.b}%) contrast(${st.c}%) saturate(${st.sa}%)`;
+const f1=v=>(Math.round(v*10)/10).toString();
+
+$('#country').innerHTML=C.map((c,i)=>`<option value="${i}">${c.n}</option>`).join('');
+$('#paper').innerHTML=P.map((p,i)=>`<option value="${i}">${p.n}</option>`).join('');
+$('#sw').innerHTML=BG.map(c=>`<button data-c="${c}" style="background:${c}" aria-label="Background ${c}"></button>`).join('')+'<input type="color" id="bgc" value="#ffffff" aria-label="Custom background">';
+
+function makeSample(){
+  const c=document.createElement('canvas');c.width=1000;c.height=1250;const g=c.getContext('2d');
+  const gr=g.createLinearGradient(0,0,0,1250);gr.addColorStop(0,'#eceef0');gr.addColorStop(1,'#d9dce0');g.fillStyle=gr;g.fillRect(0,0,1000,1250);
+  g.fillStyle='#2c3a55';g.beginPath();g.moveTo(80,1250);g.bezierCurveTo(100,960,300,900,500,900);g.bezierCurveTo(700,900,900,960,920,1250);g.fill();
+  g.fillStyle='#c98f6b';g.fillRect(432,690,136,230);g.fillStyle='#b67d5c';g.beginPath();g.ellipse(500,905,70,30,0,0,Math.PI);g.fill();
+  g.fillStyle='#1f1915';g.beginPath();g.ellipse(500,450,205,215,0,0,Math.PI*2);g.fill();
+  g.fillStyle='#d49a75';[330,670].forEach(x=>{g.beginPath();g.ellipse(x,530,30,52,0,0,Math.PI*2);g.fill()});
+  g.beginPath();g.ellipse(500,520,170,230,0,0,Math.PI*2);g.fill();
+  g.fillStyle='#1f1915';g.beginPath();g.moveTo(320,450);g.bezierCurveTo(330,300,670,270,690,450);g.bezierCurveTo(600,350,420,350,320,450);g.fill();
+  g.strokeStyle='#3a2a20';g.lineWidth=12;g.lineCap='round';[[395,470,470,462],[530,462,605,470]].forEach(a=>{g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(a[2],a[3]);g.stroke()});
+  g.fillStyle='#fff';[435,565].forEach(x=>{g.beginPath();g.ellipse(x,505,30,15,0,0,Math.PI*2);g.fill()});
+  g.fillStyle='#3b2a1f';[435,565].forEach(x=>{g.beginPath();g.arc(x,505,12,0,Math.PI*2);g.fill()});
+  g.strokeStyle='#a8704f';g.lineWidth=7;g.beginPath();g.moveTo(500,520);g.quadraticCurveTo(490,585,470,595);g.quadraticCurveTo(500,608,528,596);g.stroke();
+  g.strokeStyle='#9a4f45';g.lineWidth=9;g.beginPath();g.moveTo(450,655);g.quadraticCurveTo(500,672,550,655);g.stroke();
+  return c;
+}
+function setImage(im,w,h,name,sample){
+  img=im;iw=w;ih=h;$('#fname').textContent=name;
+  pts={crown:null,chin:null};fit();
+  if(sample){pts={crown:{x:500,y:236},chin:{x:500,y:750}};align();}
+  else autoDetect();
+  draw();sheetSoon();
+}
+function fit(){st.s=Math.max(spec.w/iw,spec.h/ih);s0=st.s;st.cx=iw/2;st.cy=ih/2;st.rot=0;sync();}
+function align(){
+  const {crown:A,chin:B}=pts;if(!A||!B)return;
+  const vx=B.x-A.x,vy=B.y-A.y,len=Math.hypot(vx,vy);if(len<4)return;
+  let r=Math.atan2(vx,vy);const lim=20*Math.PI/180;r=Math.max(-lim,Math.min(lim,r));
+  st.rot=r;st.s=tgt()/len;s0=Math.max(s0,1e-9);
+  const t=(topMm()-spec.h/2)/st.s;st.cx=A.x-t*Math.sin(r);st.cy=A.y-t*Math.cos(r);
+  s0=Math.max(spec.w/iw,spec.h/ih);sync();draw();
+}
+async function autoDetect(){
+  if(!('FaceDetector' in window)){startMark();return;}
+  try{const f=await new FaceDetector({fastMode:false,maxDetectedFaces:2}).detect(img);
+    if(f.length!==1){startMark();say(f.length?'More than one face found. Mark the head and chin yourself.':'');return;}
+    const b=f[0].boundingBox,x=b.x+b.width/2;
+    pts={crown:{x,y:b.y-b.height*0.42},chin:{x,y:b.y+b.height*1.02}};align();
+    say('Face found. Drag the two markers onto the top of the head and the chin to fine-tune.');
+  }catch(e){startMark();}
+}
+function startMark(){mode='crown';pts={crown:null,chin:null};$('#markBtn').classList.add('on');showHint();draw();}
+function showHint(){
+  hint.hidden=!mode;
+  if(mode==='crown')hint.textContent='Tap the very top of the head (top of the hair).';
+  if(mode==='chin')hint.textContent='Now tap the bottom of the chin.';
+}
+function say(t,el='#msg'){$(el).textContent=t;}
+
+// geometry
+function geo(){const W=ed.clientWidth,H=ed.clientHeight;const k=Math.min(W*0.66/spec.w,H*0.8/spec.h);return {W,H,k,ox:(W-spec.w*k)/2,oy:(H-spec.h*k)/2};}
+function toScreen(p,g){const dx=p.x-st.cx,dy=p.y-st.cy,c=Math.cos(st.rot),s=Math.sin(st.rot);
+  return {x:g.ox+(spec.w/2+(dx*c-dy*s)*st.s)*g.k,y:g.oy+(spec.h/2+(dx*s+dy*c)*st.s)*g.k};}
+function toImage(px,py,g){const rx=((px-g.ox)/g.k-spec.w/2)/st.s,ry=((py-g.oy)/g.k-spec.h/2)/st.s,c=Math.cos(st.rot),s=Math.sin(st.rot);
+  return {x:st.cx+rx*c+ry*s,y:st.cy-rx*s+ry*c};}
+
+function draw(){
+  const dpr=devicePixelRatio||1,g=geo();
+  if(ed.width!==Math.round(g.W*dpr)){ed.width=Math.round(g.W*dpr);}
+  if(ed.height!==Math.round(g.H*dpr)){ed.height=Math.round(g.H*dpr);}
+  const x=cx2;x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,g.W,g.H);
+  const fw=spec.w*g.k,fh=spec.h*g.k;
+  x.fillStyle=st.bg;x.fillRect(g.ox,g.oy,fw,fh);
+  if(img){x.save();x.filter=filt();x.translate(g.ox+fw/2,g.oy+fh/2);x.rotate(st.rot);x.scale(g.k*st.s,g.k*st.s);x.drawImage(img,-st.cx,-st.cy);x.restore();}
+  x.fillStyle='rgba(20,20,24,.72)';x.beginPath();x.rect(0,0,g.W,g.H);x.rect(g.ox,g.oy,fw,fh);x.fill('evenodd');
+  x.strokeStyle='#fff';x.lineWidth=1.5;x.strokeRect(g.ox,g.oy,fw,fh);
+  const ty=g.oy+topMm()*g.k,c1=g.oy+(topMm()+spec.min)*g.k,c2=g.oy+(topMm()+spec.max)*g.k,mx=g.ox+fw/2;
+  x.fillStyle='rgba(63,207,152,.22)';x.fillRect(g.ox,c1,fw,c2-c1);
+  x.setLineDash([6,5]);x.strokeStyle='#5fd4ff';x.lineWidth=1.5;
+  [[g.ox,ty,g.ox+fw,ty],[mx,g.oy,mx,g.oy+fh]].forEach(l=>{x.beginPath();x.moveTo(l[0],l[1]);x.lineTo(l[2],l[3]);x.stroke()});
+  x.strokeStyle='rgba(63,207,152,.95)';[c1,c2].forEach(y=>{x.beginPath();x.moveTo(g.ox,y);x.lineTo(g.ox+fw,y);x.stroke()});
+  x.setLineDash([]);x.strokeStyle='rgba(255,255,255,.45)';x.beginPath();const hh=tgt()*g.k;x.ellipse(mx,ty+hh/2,hh*0.36,hh/2,0,0,Math.PI*2);x.stroke();
+  x.font='600 13px Archivo,system-ui,sans-serif';x.textBaseline='middle';x.fillStyle='#fff';
+  const lx=g.ox+fw+10,room=g.W-lx>96;
+  const lab=(t,y,col)=>{x.fillStyle=col;if(room){x.textAlign='left';x.fillText(t,lx,y);}else{x.textAlign='right';x.fillText(t,g.ox+fw-6,y-9);}};
+  lab('Top of head',ty,'#5fd4ff');lab('Chin zone',(c1+c2)/2,'#3fcf98');
+  x.textAlign='left';x.fillStyle='rgba(255,255,255,.75)';x.fillText(`${f1(spec.w)} × ${f1(spec.h)} mm`,g.ox,g.oy+fh+14);
+  [['crown','#5fd4ff','Head'],['chin','#3fcf98','Chin']].forEach(([k,col,t])=>{const p=pts[k];if(!p)return;const q=toScreen(p,g);
+    x.beginPath();x.arc(q.x,q.y,9,0,Math.PI*2);x.fillStyle=col;x.fill();x.lineWidth=2;x.strokeStyle='#111';x.stroke();
+    x.beginPath();x.moveTo(q.x-18,q.y);x.lineTo(q.x+18,q.y);x.strokeStyle=col;x.stroke();
+    x.fillStyle='#fff';x.textAlign='left';x.fillText(t,q.x+22,q.y);});
+  readout();
+}
+function readout(){
+  let h='';
+  if(pts.crown&&pts.chin){const hm=Math.hypot(pts.chin.x-pts.crown.x,pts.chin.y-pts.crown.y)*st.s,ok=hm>=spec.min-0.05&&hm<=spec.max+0.05;
+    const g=geo(),tm=(toScreen(pts.crown,g).y-g.oy)/g.k;
+    h+=`<span>Head height <b class="${ok?'ok':'bad'}">${f1(hm)} mm</b> (needs ${spec.min}–${spec.max})</span><span>Top gap <b class="${tm>=1?'ok':'bad'}">${f1(tm)} mm</b></span>`;}
+  else h+='<span>Mark the head and chin to check head size against the rules.</span>';
+  h+=`<span>Output <b>${Math.round(spec.w/25.4*300)} × ${Math.round(spec.h/25.4*300)} px</b> at 300 DPI</span>`;
+  $('#read').innerHTML=h;
+}
+function sync(){$('#zoom').value=Math.round(Math.log2(st.s/s0)*100);const d=st.rot*180/Math.PI;$('#rot').value=d.toFixed(1);$('#rotv').textContent=f1(d)+'°';}
+
+// interaction
+function hitMarker(px,py,g){for(const k of ['crown','chin']){const p=pts[k];if(!p)continue;const q=toScreen(p,g);if(Math.hypot(q.x-px,q.y-py)<20)return k;}return null;}
+function pos(e){const r=ed.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};}
+ed.addEventListener('pointerdown',e=>{
+  if(!img)return;ed.setPointerCapture(e.pointerId);const p=pos(e),g=geo();ptrs.set(e.pointerId,p);
+  if(mode){const q=toImage(p.x,p.y,g);pts[mode]=q;if(mode==='crown'){mode='chin';}else{mode=null;$('#markBtn').classList.remove('on');align();say('Aligned. Drag the photo or markers to fine-tune.');}showHint();draw();ptrs.delete(e.pointerId);return;}
+  const m=hitMarker(p.x,p.y,g);drag=m?{marker:m}:{pan:true,last:p};
+  if(ptrs.size===2){const [a,b]=[...ptrs.values()];drag={pinch:Math.hypot(a.x-b.x,a.y-b.y),s:st.s};}
+});
+ed.addEventListener('pointermove',e=>{
+  if(!drag||!ptrs.has(e.pointerId))return;const p=pos(e),g=geo();ptrs.set(e.pointerId,p);
+  if(drag.pinch&&ptrs.size===2){const [a,b]=[...ptrs.values()];st.s=drag.s*Math.hypot(a.x-b.x,a.y-b.y)/drag.pinch;sync();draw();return;}
+  if(drag.marker){pts[drag.marker]=toImage(p.x,p.y,g);draw();return;}
+  if(drag.pan){const a=(p.x-drag.last.x)/g.k/st.s,b=(p.y-drag.last.y)/g.k/st.s,c=Math.cos(st.rot),s=Math.sin(st.rot);
+    st.cx-=a*c+b*s;st.cy-=-a*s+b*c;drag.last=p;draw();}
+});
+const up=e=>{ptrs.delete(e.pointerId);if(drag&&drag.marker&&pts.crown&&pts.chin)align();if(!ptrs.size){drag=null;sheetSoon();}};
+ed.addEventListener('pointerup',up);ed.addEventListener('pointercancel',up);
+ed.addEventListener('wheel',e=>{e.preventDefault();st.s*=Math.exp(-e.deltaY*0.0015);sync();draw();sheetSoon();},{passive:false});
+ed.addEventListener('keydown',e=>{const n=0.25/st.s,c=Math.cos(st.rot),s=Math.sin(st.rot);let a=0,b=0;
+  if(e.key==='ArrowLeft')a=-n;else if(e.key==='ArrowRight')a=n;else if(e.key==='ArrowUp')b=-n;else if(e.key==='ArrowDown')b=n;
+  else if(e.key==='+'||e.key==='=')st.s*=1.02;else if(e.key==='-')st.s/=1.02;else if(e.key==='[')st.rot-=0.003;else if(e.key===']')st.rot+=0.003;else return;
+  e.preventDefault();st.cx-=a*c+b*s;st.cy-=-a*s+b*c;sync();draw();sheetSoon();});
+$('#zoom').oninput=e=>{st.s=s0*2**(e.target.value/100);draw();sheetSoon();};
+$('#rot').oninput=e=>{st.rot=e.target.value*Math.PI/180;$('#rotv').textContent=f1(+e.target.value)+'°';draw();sheetSoon();};
+$('#markBtn').onclick=()=>{if(mode){mode=null;$('#markBtn').classList.remove('on');showHint();}else startMark();ed.focus();};
+$('#alignBtn').onclick=()=>{if(pts.crown&&pts.chin){align();sheetSoon();}else{startMark();}};
+$('#resetBtn').onclick=()=>{fit();pts={crown:null,chin:null};draw();sheetSoon();say('');};
+[['#fb','b'],['#fc','c'],['#fs','sa']].forEach(([id,k])=>{$(id).oninput=e=>{st[k]=+e.target.value;$(id+'v').textContent=e.target.value;draw();sheetSoon();};});
+function setBg(c){st.bg=c;document.querySelectorAll('#sw button').forEach(b=>b.classList.toggle('sel',b.dataset.c===c));draw();sheetSoon();}
+$('#sw').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setBg(b.dataset.c);});
+$('#sw').addEventListener('input',e=>{if(e.target.id==='bgc')setBg(e.target.value);});
+
+function loadFile(f){
+  if(!f)return;if(f.type&&!f.type.startsWith('image/')&&!/\.(heic|heif)$/i.test(f.name)){say('That file is not an image.');return;}
+  const url=URL.createObjectURL(f),im=new Image();
+  im.onload=()=>{setImage(im,im.naturalWidth,im.naturalHeight,`${f.name} · ${im.naturalWidth} × ${im.naturalHeight} px`,false);
+    if(im.naturalWidth<600)say('This photo is small, so prints may look soft. A larger original works better.');};
+  im.onerror=()=>{URL.revokeObjectURL(url);say(/\.(heic|heif)$/i.test(f.name)?'This browser cannot read HEIC. Convert it to JPG first (on iPhone: Settings › Camera › Formats › Most Compatible), or use Safari.':'This browser could not read that image file.');};
+  im.src=url;
+}
+$('#file').onchange=e=>loadFile(e.target.files[0]);
+['dragenter','dragover'].forEach(t=>[stage,$('#dz')].forEach(el=>el.addEventListener(t,e=>{e.preventDefault();stage.classList.add('drop');})));
+['dragleave','drop'].forEach(t=>[stage,$('#dz')].forEach(el=>el.addEventListener(t,e=>{e.preventDefault();stage.classList.remove('drop');if(t==='drop')loadFile(e.dataTransfer.files[0]);})));
+
+function showSpec(){
+  $('#customBox').hidden=spec.id!=='custom';
+  $('#spec').innerHTML=`<dt>Photo size</dt><dd>${f1(spec.w)} × ${f1(spec.h)} mm (${(spec.w/25.4).toFixed(2)} × ${(spec.h/25.4).toFixed(2)} in)</dd><dt>Head, crown to chin</dt><dd>${spec.min}–${spec.max} mm</dd><dt>Background</dt><dd>${spec.bg}</dd>`;
+}
+$('#country').onchange=e=>{spec=C[+e.target.value];if(spec.id==='custom')readCustom();showSpec();s0=Math.max(spec.w/iw,spec.h/ih);if(pts.crown&&pts.chin)align();else fit();draw();copiesOpts();sheetSoon();};
+function readCustom(){const v=id=>Math.max(5,+$(id).value||0);spec.w=v('#cw');spec.h=v('#ch');spec.min=v('#cmin');spec.max=Math.max(spec.min,v('#cmax'));}
+['#cw','#ch','#cmin','#cmax'].forEach(id=>$(id).oninput=()=>{readCustom();showSpec();if(pts.crown&&pts.chin)align();draw();copiesOpts();sheetSoon();});
+
+// rendering output
+function renderPhoto(dpi){
+  const p=dpi/25.4,c=document.createElement('canvas');c.width=Math.round(spec.w*p);c.height=Math.round(spec.h*p);const g=c.getContext('2d');
+  g.fillStyle=st.bg;g.fillRect(0,0,c.width,c.height);g.imageSmoothingQuality='high';
+  if(img){g.filter=filt();g.translate(c.width/2,c.height/2);g.rotate(st.rot);g.scale(p*st.s,p*st.s);g.drawImage(img,-st.cx,-st.cy);}
+  return c;
+}
+function layout(){
+  const pp=P[+$('#paper').value],gap=Math.max(0,+$('#gap').value||0),m=Math.max(0,+$('#margin').value||0);
+  const fitIn=(pw,ph)=>{const cols=Math.max(0,Math.floor((pw-2*m+gap)/(spec.w+gap))),rows=Math.max(0,Math.floor((ph-2*m+gap)/(spec.h+gap)));return {pw,ph,cols,rows,max:cols*rows};};
+  const a=fitIn(pp.w,pp.h),b=fitIn(pp.h,pp.w),L=b.max>a.max?b:a;
+  const cv=$('#copies').value,want=(!cv||cv==='max')?L.max:Math.min(L.max,+cv);
+  return {...L,n:want,gap,pp};
+}
+function copiesOpts(){
+  const keep=$('#copies').value,L=layout(),opts=['<option value="max">Fill sheet ('+L.max+')</option>'];
+  for(let i=1;i<L.max;i++)opts.push(`<option value="${i}">${i}</option>`);
+  $('#copies').innerHTML=opts.join('');$('#copies').value=(keep&&keep!=='max'&&+keep<L.max)?keep:'max';
+}
+function renderSheet(dpi){
+  const L=layout(),p=dpi/25.4,c=document.createElement('canvas');c.width=Math.round(L.pw*p);c.height=Math.round(L.ph*p);
+  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);
+  if(!L.n)return {c,L};
+  const ph=renderPhoto(dpi),cols=Math.min(L.cols,L.n),rows=Math.ceil(L.n/L.cols);
+  const gw=cols*spec.w+(cols-1)*L.gap,gh=rows*spec.h+(rows-1)*L.gap,x0=(L.pw-gw)/2,y0=(L.ph-gh)/2;
+  for(let i=0;i<L.n;i++){const r=Math.floor(i/L.cols),q=i%L.cols,x=(x0+q*(spec.w+L.gap))*p,y=(y0+r*(spec.h+L.gap))*p;g.drawImage(ph,Math.round(x),Math.round(y),ph.width,ph.height);
+    if($('#cut').checked){g.strokeStyle='#b8b8b8';g.lineWidth=Math.max(1,p*0.1);g.strokeRect(Math.round(x)-0.5,Math.round(y)-0.5,ph.width+1,ph.height+1);}}
+  if($('#cap').checked&&y0>3){g.fillStyle='#8a8a8a';g.font=`${Math.round(2.4*p)}px Archivo,system-ui,sans-serif`;g.textBaseline='middle';
+    g.fillText(`${spec.n.replace('…','')} · ${f1(spec.w)} × ${f1(spec.h)} mm · print at 100% scale`,x0*p,(y0/2)*p);}
+  return {c,L};
+}
+let tmr=0;function sheetSoon(){clearTimeout(tmr);tmr=setTimeout(preview,140);}
+function preview(){
+  const box=$('#prev'),L=layout(),maxW=box.clientWidth-40,maxH=Math.min(560,Math.max(300,innerHeight*0.6));
+  const sc=Math.min(maxW/L.pw,maxH/L.ph),dpr=devicePixelRatio||1,dpi=sc*25.4*dpr;
+  const {c}=renderSheet(dpi),out=$('#sheetc');out.width=c.width;out.height=c.height;out.getContext('2d').drawImage(c,0,0);
+  out.style.width=Math.round(L.pw*sc)+'px';out.style.height=Math.round(L.ph*sc)+'px';
+  const d=+$('#dpi').value,inch=v=>(v/25.4).toFixed(1).replace('.0','');
+  $('#stat').innerHTML=L.n?`<b>${L.n} photo${L.n>1?'s':''}</b> on ${L.pp.n.split(' (')[0]} (${Math.round(L.pw)} × ${Math.round(L.ph)} mm, ${L.pw>L.ph?'landscape':'portrait'}) · <b>${Math.round(L.pw/25.4*d)} × ${Math.round(L.ph/25.4*d)} px</b> at ${d} DPI`:'This photo size does not fit on the chosen paper with these margins.';
+}
+['#paper','#gap','#margin'].forEach(id=>$(id).addEventListener('input',()=>{copiesOpts();sheetSoon();}));
+['#copies','#dpi','#cut','#cap'].forEach(id=>$(id).addEventListener('input',sheetSoon));
+
+// saving
+function jpegDpi(buf,dpi){const u=new Uint8Array(buf);if(u[0]===0xFF&&u[1]===0xD8&&String.fromCharCode(u[6],u[7],u[8],u[9])==='JFIF'){u[13]=1;u[14]=dpi>>8;u[15]=dpi&255;u[16]=dpi>>8;u[17]=dpi&255;}return u;}
+async function save(canvas,name,dpi,el){
+  say('Preparing file…',el);
+  const blob=await new Promise(r=>canvas.toBlob(r,'image/jpeg',0.95));if(!blob){say('Could not create the image.',el);return;}
+  const data=new Blob([jpegDpi(await blob.arrayBuffer(),dpi)],{type:'image/jpeg'});
+  if(dl){try{await dl.save({filename:name,data});say('Saved '+name,el);}catch(e){say(e&&e.code==='declined'?'Download cancelled.':'Download is not available here.',el);}return;}
+  const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);say('Saved '+name,el);
+}
+const tag=()=>`${spec.id}-${f1(spec.w)}x${f1(spec.h)}mm`;
+$('#dlOne').onclick=()=>{const d=+$('#dpi').value;save(renderPhoto(d),`passport-photo-${tag()}.jpg`,d,'#msg');};
+$('#dlSheet').onclick=()=>{const d=+$('#dpi').value,{c,L}=renderSheet(d);if(!L.n){say('Nothing fits on this paper.','#msg2');return;}save(c,`passport-sheet-${tag()}-${L.pp.id}.jpg`,d,'#msg2');};
+
+const ro=new ResizeObserver(()=>{draw();sheetSoon();});ro.observe(stage);ro.observe($('#prev'));
+if(window.claude&&window.claude.use){window.claude.use('downloads').then(x=>{dl=x;}).catch(()=>{});}
+showSpec();copiesOpts();setBg('#ffffff');
+const smp=makeSample();setImage(smp,smp.width,smp.height,'Showing a drawn sample portrait. Upload your own to begin.',true);
+}
+</script>
+</body>
+</html>
